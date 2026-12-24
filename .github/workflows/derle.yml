@@ -136,8 +136,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p cikti
-          tar --exclude=.git --exclude=./cikti -czf "$RUNNER_TEMP/kaynak.tar.gz" .
-          mv "$RUNNER_TEMP/kaynak.tar.gz" "cikti/${DOSYA}_KAYNAK_KODU.tar.gz"
+          tar --exclude=.git --exclude=./cikti -czf "cikti/${DOSYA}_KAYNAK_KODU.tar.gz" .
           cp LICENCE cikti/LICENSE-AGPL-3.0.txt
 
       - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
