@@ -1,0 +1,50 @@
+name: RustDesk güncelleme denetimi
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+jobs:
+  denetle:
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with: { persist-credentials: false }
+      - name: Yeni kararlı sürümü denetle, markayı ayrı klasörde dene
+        run: |
+          eski=$(jq -er .rustdesk_surumu marka/marka.json)
+          yeni=$(gh api repos/rustdesk/rustdesk/releases/latest --jq .tag_name)
+          [[ "$yeni" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Beklenmeyen sürüm adı"; exit 1; }
+          echo "Kullanılan: $eski, en yeni: $yeni"
+          [ "$eski" = "$yeni" ] && exit 0
+          baslik="Yeni RustDesk sürümü: $yeni"
+          [ -n "$(gh issue list -R "$GITHUB_REPOSITORY" --state all --search "\"$baslik\" in:title" --json number --jq '.[].number')" ] && exit 0
+          for s in "$eski" "$yeni"; do
+            git clone -q --depth 1 --branch "$s" https://github.com/rustdesk/rustdesk "$RUNNER_TEMP/$s"
+          done
+          cd "$RUNNER_TEMP"
+          lisans="değişmedi"; cmp -s "$eski/LICENCE" "$yeni/LICENCE" || lisans="DEĞİŞTİ, güncellemeden önce inceleyin"
+          arac="değişmedi"; f=.github/workflows/flutter-build.yml
+          diff <(grep -E '^  [A-Z_]*VERSION|^  VCPKG_COMMIT_ID' "$eski/$f" | grep -v '^  VERSION:') \
+               <(grep -E '^  [A-Z_]*VERSION|^  VCPKG_COMMIT_ID' "$yeni/$f" | grep -v '^  VERSION:') > fark.txt || arac="DEĞİŞTİ, derle.yml güncellenmeli"
+          yama="sorunsuz uygulandı"
+          for p in destek musteri; do
+            git -C "$yeni" checkout -q .
+            python3 "$GITHUB_WORKSPACE/araclar/uygula.py" "$yeni" --profil "$p" --rustdesk-surumu "$yeni" > sonuc.txt 2>&1 || { yama="UYGULANAMADI"; break; }
+          done
+          aday="başlatılmadı; önce yukarıdaki farklar incelenmeli"
+          if [ "$lisans$arac$yama" = "değişmedideğişmedisorunsuz uygulandı" ]; then
+            gh workflow run derle.yml -R "$GITHUB_REPOSITORY" -f tur=deneme -f "rustdesk_surumu=$yeni" && aday="başlatıldı (Actions sayfasında)"
+          fi
+          { echo "- Kullanılan sürüm: $eski"; echo "- Yeni sürüm: $yeni"
+            echo "- Sürüm notları: https://github.com/rustdesk/rustdesk/releases/tag/$yeni"
+            echo "- Lisans: $lisans"; echo "- Derleme araçları: $arac"; echo "- KUZEY markası: $yama"; echo "- Aday derleme: $aday"
+            echo; echo "Çalışan sürüme dokunulmadı."; echo '```'; cat sonuc.txt fark.txt; echo '```'; } > rapor.md
+          gh issue create -R "$GITHUB_REPOSITORY" --title "$baslik" --body-file rapor.md

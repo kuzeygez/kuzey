@@ -1,0 +1,20 @@
+{
+  "surum": "1.0.0",
+  "rustdesk_surumu": "1.5.5",
+  "yayinci": "KUZEY",
+  "kaynak_kodu_adresi": "",
+  "vurgu_rengi": "2583FF",
+  "sunucu": { "adres": "", "anahtar": "" },
+  "profiller": {
+    "destek": {
+      "uygulama_adi": "KUZEY-Remote-Desk",
+      "dosya_adi": "KUZEY_REMOTE_DESK",
+      "aciklama": "KUZEY Remote Desk 360 Ultimate"
+    },
+    "musteri": {
+      "uygulama_adi": "KUZEY-Quick-Support",
+      "dosya_adi": "KUZEY_QUICK_SUPPORT",
+      "aciklama": "KUZEY Quick Support"
+    }
+  }
+}
